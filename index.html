@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbour Run</title>
+<meta name="claude:search" content="Harbour Run is a 3D open-city driving game that runs in the browser with WebGPU. The player drives a red sports car freely around a lakeside alpine city with suburbs, a downtown, a high-rise business district and snowy mountains, at any time of day, in sun or rain. Traffic, a fast ring road, a timed sprint and a free-flying god mode camera. Also known as a car game, racing game, driving simulator or GTA style open world.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;1,700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#ff5a3c;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#8d8276;color:var(--ink);font:500 18px/1.4 "Barlow Condensed","Arial Narrow",Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view,#view canvas{position:fixed;inset:0;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;padding:clamp(20px,5vw,64px);background:linear-gradient(90deg,rgba(10,9,8,.74),rgba(10,9,8,.3) 46%,transparent 72%)}
+h1{margin:0;font-size:clamp(52px,min(9vw,15vh),124px);line-height:.86;font-weight:700;font-style:italic;letter-spacing:-.02em}
+#menu p{margin:0;max-width:34ch;font-size:20px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 18px;margin:0;font-size:18px;max-width:500px}
+dt{font-weight:600}dd{margin:0;opacity:.88}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#go{min-height:60px;padding:0 44px;background:var(--red);color:#1b0a05;font-size:28px;font-weight:700;font-style:italic;border-radius:4px}
+#go:hover{background:#ff7357}#go:disabled{background:#574c46;color:#d8cfc8;cursor:default}
+[data-paint]{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.35)}
+[data-paint][aria-pressed=true]{border-color:#fff}
+.track{width:min(420px,100%);height:4px;background:rgba(255,255,255,.25)}#bar{height:100%;width:0;background:#fff}
+#backend,#load{font-size:16px;opacity:.85}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 5px rgba(0,0,0,.65)}
+#map{position:absolute;left:22px;bottom:22px;width:clamp(120px,17vw,210px);height:auto;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.75),0 6px 22px rgba(0,0,0,.35)}
+#clock{position:absolute;right:20px;bottom:10px;width:clamp(150px,20vw,240px);aspect-ratio:1;display:grid;place-content:center;text-align:center}
+#dial{position:absolute;inset:0;width:100%;height:100%}
+#speed{font-size:clamp(52px,7vw,88px);line-height:.9;font-weight:700;font-style:italic;font-variant-numeric:tabular-nums}
+#unit{font-size:18px}#gear{font-weight:600}
+#top{position:absolute;top:18px;right:24px;text-align:right}
+#score{font-size:44px;line-height:1;font-weight:700;font-style:italic;font-variant-numeric:tabular-nums}
+#sprint{position:absolute;top:18px;left:24px}#time{font-size:52px;line-height:1;font-weight:700;font-style:italic;font-variant-numeric:tabular-nums}
+#pops{position:absolute;top:17%;left:0;right:0;text-align:center}
+.pop{font-size:clamp(28px,4vw,44px);line-height:1.1;font-weight:700;font-style:italic;animation:pop 1.9s both}
+@keyframes pop{0%{opacity:0;transform:scale(1.5)}9%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#bar2{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#bar2 button,#worldbtn,#world button{min-height:44px;padding:0 14px;border-radius:4px;background:rgba(12,14,15,.5);pointer-events:auto;white-space:nowrap}
+#world button[aria-pressed=true],#god[aria-pressed=true]{background:#fff;color:#14110f}
+#worldwrap{position:fixed;z-index:3;right:20px;top:96px;display:grid;justify-items:end;gap:8px;text-shadow:none}body[data-mode=load] #worldwrap,body[data-mode=error] #worldwrap{display:none}
+#world{width:min(340px,calc(100vw - 40px));padding:14px;border-radius:6px;background:rgba(12,14,15,.72)}#world[hidden]{display:none}#world label{display:block}#world .row{gap:6px;margin-top:8px}#world button{background:rgba(255,255,255,.16);padding:0 11px}
+#hour{width:100%;height:36px;accent-color:var(--red)}
+#clocktext{font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px}
+#district{position:absolute;left:0;right:0;bottom:15%;text-align:center;font-size:clamp(26px,3.4vw,40px);font-style:italic;font-weight:700;opacity:0}#district.show{animation:pop 3.2s both}
+#godhelp{display:none;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:90vw;padding:8px 14px;background:rgba(12,14,15,.55);border-radius:4px}
+body[data-free=on] #godhelp{display:block}body[data-free=on] :is(#map,#clock,#top,#sprint){display:none}body[data-free=on] #view{cursor:grab}
+#pads{display:none}#pads button{position:absolute;width:74px;height:74px;border-radius:50%;background:rgba(12,14,15,.45);border:2px solid rgba(255,255,255,.55);pointer-events:auto;font-weight:600;touch-action:none}
+@media(pointer:coarse){#pads{display:block}#map{bottom:auto;top:70px;left:14px;width:112px}#clock{bottom:auto;top:70px;right:8px;width:128px}#speed{font-size:44px}#pads .l{left:18px;bottom:22px}#pads .r{left:106px;bottom:22px}#pads .g{right:18px;bottom:22px;width:92px;height:92px}#pads .b{right:122px;bottom:22px}#pads .d{right:122px;bottom:108px}#pads .n{right:26px;bottom:126px}#sprint{top:190px}#top{display:none}#worldwrap{top:14px;right:12px}#clock{top:64px}#bar2{left:14px;transform:none;top:14px}#world{max-height:70vh;overflow:auto}#worldbtn{font-size:0}#clocktext{font-size:18px}}
+body:not([data-mode=drive]) #hud{visibility:hidden}body[data-mode=drive] #menu{display:none}
+body[data-mode=menu] .loading,body[data-mode=pause] .loading{display:none}body[data-mode=error] .track,body[data-mode=error] #go{display:none}
+@media(max-height:780px){#menu{gap:12px;padding-block:24px}dl{font-size:16.5px;gap:0 16px}}
+@media(max-height:620px){#menu{gap:10px}dl{font-size:16px;gap:0 14px}h1{font-size:56px}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.webgpu.js","three/webgpu":"./lib/three.webgpu.js","three/tsl":"./lib/three.tsl.js"}}</script>
+</head><body data-mode="load">
+<div id="view"></div>
+<div id="hud">
+  <div id="sprint" hidden><div id="time">0:00.0</div><div id="gates"></div></div>
+  <div id="district"></div>
+  <div id="bar2"><button id="god" aria-pressed="false">God mode</button><button id="pause">Pause</button></div>
+  <div id="godhelp">Drag to look. W A S D to fly, E up, Q down. Shift is faster, the wheel sets the pace. G returns to the car.</div>
+  <div id="top"><div id="score">0</div><div>style points</div></div>
+  <div id="pops" aria-live="polite"></div>
+  <canvas id="map" width="420" height="420"></canvas>
+  <div id="clock"><canvas id="dial" width="480" height="480"></canvas><div id="speed">0</div><div id="unit">km/h, gear <span id="gear">1</span></div></div>
+  <div id="pads"><button class="l" data-touch="left">Left</button><button class="r" data-touch="right">Right</button><button class="g" data-touch="gas">Gas</button><button class="b" data-touch="brake">Brake</button><button class="d" data-touch="hand">Drift</button><button class="n" data-touch="nitro">Nitro</button></div>
+</div>
+<section id="worldwrap"><button id="worldbtn" aria-expanded="false" aria-controls="world"><span id="clocktext">15:30</span> Time and weather</button>
+  <div id="world" hidden><label for="hour">Time of day</label><input id="hour" type="range" min="0" max="23.99" step="0.05" value="15.5">
+    <div class="row"><button data-hour="6.6">Sunrise</button><button data-hour="13">Midday</button><button data-hour="17.4">Sunset</button><button data-hour="22">Night</button></div>
+    <div class="row"><button id="dry" aria-pressed="true">Dry and sunny</button><button id="rainy" aria-pressed="false">Rain</button><button id="flow" aria-pressed="false">Let time pass</button></div></div></section>
+<main id="menu">
+  <h1>Harbour<br>Run</h1>
+  <p>A city between a lake and the mountains, a fast car and nobody telling you where to go.</p>
+  <dl>
+    <dt>W A S D or arrows</dt><dd>Drive and steer</dd>
+    <dt>Space</dt><dd>Handbrake, for drifting</dd>
+    <dt>Shift</dt><dd>Nitro</dd>
+    <dt>G</dt><dd>God mode: stop the car, fly the camera</dd>
+    <dt>T, V</dt><dd>Time and weather, rain on or off</dd>
+    <dt>F</dt><dd>Start or stop the timed sprint</dd>
+    <dt>C, B</dt><dd>Change camera, look behind</dd>
+    <dt>R, H, M, P</dt><dd>Back on the road, horn, sound, pause</dd>
+  </dl>
+  <div class="row"><button id="go" disabled>Loading</button>
+    <button data-paint="#b3150f" aria-label="Red paint" style="background:#b3150f"></button><button data-paint="#d9d7d0" aria-label="White paint" style="background:#d9d7d0"></button><button data-paint="#0d3f86" aria-label="Blue paint" style="background:#0d3f86"></button><button data-paint="#e08a00" aria-label="Orange paint" style="background:#e08a00"></button><button data-paint="#101214" aria-label="Black paint" style="background:#101214"></button></div>
+  <div class="loading"><div class="track"><div id="bar"></div></div><div id="load">Loading</div></div>
+  <div id="backend"></div>
+</main>
+<script type="module" src="./js/main.js"></script>
+</body></html>
