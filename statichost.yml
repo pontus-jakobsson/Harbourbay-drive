@@ -1,0 +1,2 @@
+# statichost.eu: no build step, publish the repository as it is
+public: .
